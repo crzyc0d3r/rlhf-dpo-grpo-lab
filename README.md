@@ -1,6 +1,6 @@
-# rlhf-dpo-grpo-lab
+# Comparing RLHF, DPO and GRPO
 
-RLHF, DPO, and GRPO are often lumped together as variations of one algorithm. They are not: they take different paths to the same destination (a policy aligned with a preference signal), and the differences show up in the training setup, the data you need, and what the pipeline costs to run. This lab implements all three **from scratch in plain NumPy** on one tiny verifiable task, so the machinery differences are visible in a couple hundred lines instead of buried in a training framework.
+Compare RLHF, DPO and GRPO on one task with a verifiable answer. Each NumPy implementation exposes the feedback it needs, how it updates the policy and the cost of training.
 
 The task: given a target `t ∈ [5, 15]`, emit 4 digits whose sum hits `t`. It is trivially verifiable (code can score any completion), which is exactly the setting where the three algorithms' data requirements diverge most sharply.
 
@@ -15,28 +15,7 @@ The task: given a target `t ∈ [5, 15]`, emit 4 digits whose sum hits `t`. It i
 | Exploration | online rollouts | **none** (offline) — brittle off-distribution | online groups |
 | Introduced by | InstructGPT-era ChatGPT training | [Rafailov et al., 2023](https://arxiv.org/abs/2305.18290) | [DeepSeek, 2024](https://arxiv.org/abs/2402.03300) |
 
-```mermaid
-flowchart LR
-    subgraph RLHF["RLHF / PPO — 4 models live"]
-        P1[policy] -->|rollout| RM[reward model<br/>pretrained on prefs]
-        RM -->|score| ADV1[advantage]
-        CR[critic] -->|baseline| ADV1
-        REF1[frozen reference] -->|KL penalty| UP1[PPO clipped update]
-        ADV1 --> UP1 --> P1
-    end
-    subgraph DPO["DPO — 2 models, offline"]
-        DATA[(preference pairs<br/>winner / loser)] --> LOSS[log-prob ratio loss<br/>-log sigmoid]
-        P2[policy] --> LOSS
-        REF2[frozen reference] --> LOSS
-        LOSS --> P2
-    end
-    subgraph GRPO["GRPO — group is the baseline"]
-        P3[policy] -->|G samples/prompt| V[code verifier]
-        V --> GS["A = (r - mean) / std"]
-        REF3[frozen reference] -->|KL| UP3[policy-gradient update]
-        GS --> UP3 --> P3
-    end
-```
+![Comparing RLHF, DPO and GRPO · Architecture and data flow](docs/architecture.svg)
 
 One way to hold all three at once: RLHF measures advantage with **external scores and an internal critic**; DPO **encodes preference implicitly** and skips both; GRPO **generates its own baseline from a group** and keeps the RL loop without the critic. All three produce aligned policies — they differ in how much machinery the alignment requires.
 
@@ -44,13 +23,13 @@ One way to hold all three at once: RLHF measures advantage with **external score
 
 | File | Responsibility |
 |---|---|
-| `task.py` | The environment: prompt sampling, step features (remaining budget + position), the ground-truth scorer, the bounded reward, exact-hit check. Shared by everything. |
-| `policy.py` | `SoftmaxPolicy` — a linear-softmax autoregressive policy with exact log-prob gradients. Every model in the lab (policies *and* frozen references) is an instance of this one class, so "how many models are live" is an honest count. |
-| `reward_model.py` | RLHF's extra ingredient: Bradley-Terry reward model fit on preference pairs, plus `build_preference_pairs` (simulated human labels — the winner is picked by the ground-truth scorer, the RM only ever sees who won). Also feeds DPO's dataset. |
-| `rlhf_ppo.py` | The 4-model pipeline: RM pretraining stage, rollouts, per-batch score normalization, critic baseline, clipped PPO surrogate, KL penalty to the reference. |
-| `dpo.py` | The 2-model offline pipeline: cached reference log-probs, `-log σ(β·Δ log-ratio)` loss on winner/loser pairs, no exploration anywhere. |
-| `grpo.py` | The critic-free pipeline: G completions per prompt, code verifier scores, group-standardized advantages, KL to reference. |
-| `compare.py` | Entry point. Trains all three from the same zero-init policy, evaluates on identical held-out prompts, prints the results table and the machinery table, and asserts every method beats the untrained baseline. |
+| [`task.py`](task.py) | The environment: prompt sampling, step features (remaining budget + position), the ground-truth scorer, the bounded reward, exact-hit check. Shared by everything. |
+| [`policy.py`](policy.py) | `SoftmaxPolicy` — a linear-softmax autoregressive policy with exact log-prob gradients. Every model in the lab (policies *and* frozen references) is an instance of this one class, so "how many models are live" is an honest count. |
+| [`reward_model.py`](reward_model.py) | RLHF's extra ingredient: Bradley-Terry reward model fit on preference pairs, plus `build_preference_pairs` (simulated human labels — the winner is picked by the ground-truth scorer, the RM only ever sees who won). Also feeds DPO's dataset. |
+| [`rlhf_ppo.py`](rlhf_ppo.py) | The 4-model pipeline: RM pretraining stage, rollouts, per-batch score normalization, critic baseline, clipped PPO surrogate, KL penalty to the reference. |
+| [`dpo.py`](dpo.py) | The 2-model offline pipeline: cached reference log-probs, `-log σ(β·Δ log-ratio)` loss on winner/loser pairs, no exploration anywhere. |
+| [`grpo.py`](grpo.py) | The critic-free pipeline: G completions per prompt, code verifier scores, group-standardized advantages, KL to reference. |
+| [`compare.py`](compare.py) | Entry point. Trains all three from the same zero-init policy, evaluates on identical held-out prompts, prints the results table and the machinery table, and asserts every method beats the untrained baseline. |
 
 Data flow: `compare.py` → each trainer builds its own ingredients (`reward_model.py` for RLHF, preference pairs for DPO, nothing for GRPO) → all optimize the same `policy.py` class on `task.py`'s objective → one shared evaluation.
 

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="834" height="1553" viewBox="0 0 834 1553" role="img" aria-labelledby="title description">
+  <title id="title">Comparing RLHF, DPO and GRPO · Architecture and data flow</title>
+  <desc id="description">policy → reward model pretrained on prefs (rollout). reward model pretrained on prefs → advantage (score). critic → advantage (baseline). frozen reference → PPO clipped update (KL penalty). advantage → PPO clipped update. PPO clipped update → policy. preference pairs winner / loser → log-prob ratio loss -log sigmoid. policy → log-prob ratio loss -log sigmoid. frozen reference → log-prob ratio loss -log sigmoid. log-prob ratio loss -log sigmoid → policy. policy → code verifier (G samples/prompt). code verifier → A = (r - mean) / std. frozen reference → policy-gradient update (KL). A = (r - mean) / std → policy-gradient update. policy-gradient update → policy.</desc>
+  <style>
+    svg{--bg:#f8fafc;--outline:#c8d7e6;--surface:#fff;--ink:#102947;--soft:#38516c;--border:#a4b9cf;--inverted:#fff;--slate:#526e8a;--cluster:#eef3f9;--tile:#fff}
+    .blue{color:#255cbd}.green{color:#007569}.violet{color:#6747b3}.amber{color:#aa4d11}.red{color:#af3947}.ink{color:var(--ink)}.gray{color:var(--slate)}
+    .page{fill:var(--bg);stroke:var(--outline);stroke-width:1.8}.panel{fill:var(--cluster);stroke:var(--border);stroke-width:1.5;stroke-dasharray:6 5}
+    .node{fill:var(--surface);stroke:currentColor;stroke-opacity:.62;stroke-width:1.8}
+    text{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;text-anchor:middle;font-size:18px;font-weight:600;fill:var(--ink)}
+    .sub{font-size:17px;font-weight:400;fill:var(--soft)}.head{font-size:17px;fill:var(--soft)}.badge{font-size:16px;fill:currentColor}
+    .edge,.glyph{stroke:currentColor;stroke-width:2.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+    .dash{stroke-dasharray:7 6}.edge-bg{stroke:var(--bg);stroke-width:6;fill:none}.arrow{fill:currentColor;stroke:currentColor;stroke-width:1;stroke-linejoin:round}
+    .well{fill:currentColor;fill-opacity:.10}.pill{fill:var(--tile);stroke:currentColor;stroke-opacity:.36;stroke-width:1.2}
+    .ink .node{fill:var(--ink);stroke:var(--ink)}.ink text{fill:var(--inverted)}.ink use{color:var(--inverted)}.ink .well{fill:var(--inverted);fill-opacity:.15}
+    @media(prefers-color-scheme:dark){
+      svg{--bg:#0e1928;--outline:#344862;--surface:#1a2b41;--ink:#e2efff;--soft:#c4d4e9;--border:#526b88;--inverted:#10213a;--slate:#a3bad2;--cluster:#132235;--tile:#14243a}
+      .blue{color:#94baff}.green{color:#64dfc6}.violet{color:#c4adff}.amber{color:#ffbc7f}.red{color:#ff9eac}
+    }
+  </style>
+  <defs>
+    <g id="i-bars" class="glyph"><path d="M7 5v36h36M15 32v-9m11 9V9m11 23V17" stroke-width="4"/></g>
+    <g id="i-db" class="glyph"><ellipse cx="24" cy="10" rx="17" ry="6"/><path d="M7 10v28c0 8 34 8 34 0V10M7 24c0 8 34 8 34 0"/></g>
+    <g id="i-doc" class="glyph"><path d="M10 4h19l9 9v31H10zM28 4v11h10M16 22h15M16 29h15M16 36h9"/></g>
+    <g id="i-loop" class="glyph"><path d="M5 20a19 19 0 0 1 35-7l2 4m0-12v12H30m13 11a19 19 0 0 1-35 7l-2-4m0 12V31h12"/></g>
+    <g id="i-scale" class="glyph"><path d="M24 5v36m-10 1h20M6 12h36M10 12 2 29q8 10 16 0Zm28 0-8 17q8 10 16 0ZM2 29h16m12 0h16"/></g>
+    <g id="i-shield" class="glyph"><path d="M24 3 6 10v10q0 15 18 25 18-10 18-25V10zM15 23l6 6 12-13"/></g>
+    <g id="i-stack" class="glyph"><path d="M3 14 24 4l21 10-21 10ZM3 24l21 10 21-10M3 34l21 10 21-10"/></g>
+  </defs>
+  <rect x="1" y="1" width="832" height="1551" rx="22" class="page"/>
+  <g transform="translate(26 26)">
+    <rect class="panel" x="313" y="8" width="461" height="784.02" rx="17"/>
+    <rect class="panel" x="76" y="809.02" width="343" height="683.98" rx="17"/>
+    <rect class="panel" x="12" y="207" width="287" height="585.02" rx="17"/>
+    <g class="gray"><path d="M418.88,138.21 C431.29,170.19 450.23,218.99 464.49,255.74" class="edge-bg"/><path d="M418.88,138.21 C431.29,170.19 450.23,218.99 464.49,255.74" class="edge"/><polygon class="arrow" points="467.72,254.1 468.09,265.01 461,256.71"/></g>
+    <g class="gray"><path d="M487.63,345.3 C489.67,366.18 492.22,392.43 494.4,414.75" class="edge-bg"/><path d="M487.63,345.3 C489.67,366.18 492.22,392.43 494.4,414.75" class="edge"/><polygon class="arrow" points="497.97,414.23 495.38,424.83 490.79,414.93"/></g>
+    <g class="gray"><path d="M595.61,138.07 C604.48,157.59 614.48,183.09 619,207.02 630.39,267.28 639.36,287.16 619,345.02 608.54,374.76 585.44,400.28 562.27,419.83" class="edge-bg"/><path d="M595.61,138.07 C604.48,157.59 614.48,183.09 619,207.02 630.39,267.28 639.36,287.16 619,345.02 608.54,374.76 585.44,400.28 562.27,419.83" class="edge"/><polygon class="arrow" points="564.65,422.53 554.37,426.19 560.13,416.92"/></g>
+    <g class="gray"><path d="M499,616.43 C499,637.82 499,665.91 499,689.59" class="edge-bg"/><path d="M499,616.43 C499,637.82 499,665.91 499,689.59" class="edge"/><polygon class="arrow" points="502.61,689.43 499,699.73 495.4,689.43"/></g>
+    <g class="gray"><path d="M575.54,497.32 C594.04,509.24 611.49,524.65 622,544.02 638.11,573.71 623.66,586.28 622,620.02 620.67,647.23 631.63,658.71 616,681.02 612.55,685.95 608.54,690.46 604.13,694.58" class="edge-bg"/><path d="M575.54,497.32 C594.04,509.24 611.49,524.65 622,544.02 638.11,573.71 623.66,586.28 622,620.02 620.67,647.23 631.63,658.71 616,681.02 612.55,685.95 608.54,690.46 604.13,694.58" class="edge"/><polygon class="arrow" points="606.5,697.3 596.24,701.03 601.94,691.72"/></g>
+    <g class="gray"><path d="M449.6,703.7 C423.06,682.94 392.48,653.79 376,620.02 371.69,611.18 325.87,295.81 349,207.02 354.18,187.11 364.2,166.98 374.41,149.91" class="edge-bg"/><path d="M449.6,703.7 C423.06,682.94 392.48,653.79 376,620.02 371.69,611.18 325.87,295.81 349,207.02 354.18,187.11 364.2,166.98 374.41,149.91" class="edge"/><polygon class="arrow" points="371.21,148.23 379.73,141.41 377.32,152.06"/></g>
+    <g class="gray"><path d="M210.73,345.19 C246.32,383.21 289.3,444.06 264,497.02 257.23,511.19 246.77,523.74 235.05,534.53" class="edge-bg"/><path d="M210.73,345.19 C246.32,383.21 289.3,444.06 264,497.02 257.23,511.19 246.77,523.74 235.05,534.53" class="edge"/><polygon class="arrow" points="237.64,537.06 227.47,541.01 232.96,531.58"/></g>
+    <g class="gray"><path d="M204.57,703.75 C200.15,683.22 192.52,656.49 184.62,633.4" class="edge-bg"/><path d="M204.57,703.75 C200.15,683.22 192.52,656.49 184.62,633.4" class="edge"/><polygon class="arrow" points="181.33,634.92 181.27,624 188.12,632.5"/></g>
+    <g class="gray"><path d="M146.39,497.23 C148.04,507.4 149.9,518.82 151.7,529.89" class="edge-bg"/><path d="M146.39,497.23 C148.04,507.4 149.9,518.82 151.7,529.89" class="edge"/><polygon class="arrow" points="155.2,528.97 153.29,539.72 148.08,530.13"/></g>
+    <g class="gray"><path d="M162.32,620.3 C167.09,641.38 174.83,667.93 182.68,690.39" class="edge-bg"/><path d="M162.32,620.3 C167.09,641.38 174.83,667.93 182.68,690.39" class="edge"/><polygon class="arrow" points="186.06,689.14 186.21,700.05 179.29,691.61"/></g>
+    <g class="gray"><path d="M180.22,1321.29 C181.57,1341.61 183.33,1367.92 184.83,1390.42" class="edge-bg"/><path d="M180.22,1321.29 C181.57,1341.61 183.33,1367.92 184.83,1390.42" class="edge"/><polygon class="arrow" points="188.42,1390.1 185.51,1400.62 181.23,1390.58"/></g>
+    <g class="gray"><path d="M280.67,1425.58 C310.75,1417.48 342.2,1404.1 365,1382 396.79,1351.19 398,1332.28 398,1288 398,1019.01 398,1019.01 398,1019.01 398,986.56 376.76,963.08 348.87,946.22" class="edge-bg"/><path d="M280.67,1425.58 C310.75,1417.48 342.2,1404.1 365,1382 396.79,1351.19 398,1332.28 398,1288 398,1019.01 398,1019.01 398,1019.01 398,986.56 376.76,963.08 348.87,946.22" class="edge"/><polygon class="arrow" points="347.26,949.45 340,941.3 350.76,943.14"/></g>
+    <g class="gray"><path d="M221.33,1054.3 C223.36,1074.62 225.99,1100.93 228.24,1123.42" class="edge-bg"/><path d="M221.33,1054.3 C223.36,1074.62 225.99,1100.93 228.24,1123.42" class="edge"/><polygon class="arrow" points="231.82,1123.03 229.26,1133.64 224.65,1123.75"/></g>
+    <g class="gray"><path d="M294.54,939.31 C313.04,951.23 330.49,966.64 341,986.01 367.78,1035.38 325.39,1090.87 286.11,1128.09" class="edge-bg"/><path d="M294.54,939.31 C313.04,951.23 330.49,966.64 341,986.01 367.78,1035.38 325.39,1090.87 286.11,1128.09" class="edge"/><polygon class="arrow" points="288.64,1130.66 278.61,1134.95 283.78,1125.34"/></g>
+    <g class="gray"><path d="M216.8,1206.3 C211.69,1216.78 205.96,1228.55 200.51,1239.76" class="edge-bg"/><path d="M216.8,1206.3 C211.69,1216.78 205.96,1228.55 200.51,1239.76" class="edge"/><polygon class="arrow" points="203.75,1241.34 196,1249.02 197.27,1238.18"/></g>
+    <rect fill="var(--cluster)" x="412" y="12" width="263" height="34" rx="8"/><text x="543.5" y="34.6" class="head">RLHF / PPO — 4 models live</text>
+    <rect fill="var(--cluster)" x="38" y="211" width="235" height="34" rx="8"/><text x="155.5" y="233.6" class="head">DPO — 2 models, offline</text>
+    <rect fill="var(--cluster)" x="108" y="813.02" width="279" height="34" rx="8"/><text x="247.5" y="835.62" class="head">GRPO — group is the baseline</text>
+    <g class="violet"><rect class="node" x="333" y="70" width="146" height="68" rx="14"/><circle class="well" cx="364" cy="104" r="20"/><use xlink:href="#i-shield" transform="translate(350.8,90.8) scale(.55)"/><text x="427" y="110" class="main">policy</text></g>
+    <g class="violet"><rect class="node" x="362.5" y="269" width="243" height="76" rx="14"/><circle class="well" cx="393.5" cy="307" r="20"/><use xlink:href="#i-loop" transform="translate(380.3,293.8) scale(.55)"/><text x="505" y="301.5" class="main">reward model</text><text x="505" y="324.5" class="sub">pretrained on prefs</text></g>
+    <g class="green"><rect class="node" x="415.5" y="429" width="167" height="68" rx="14"/><circle class="well" cx="446.5" cy="463" r="20"/><use xlink:href="#i-scale" transform="translate(433.3,449.8) scale(.55)"/><text x="520" y="469" class="main">advantage</text></g>
+    <g class="blue"><rect class="node" x="506" y="70" width="146" height="68" rx="14"/><circle class="well" cx="537" cy="104" r="20"/><use xlink:href="#i-doc" transform="translate(523.8,90.8) scale(.55)"/><text x="600" y="110" class="main">critic</text></g>
+    <g class="blue"><rect class="node" x="390" y="548.02" width="218" height="68" rx="14"/><circle class="well" cx="421" cy="582.02" r="20"/><use xlink:href="#i-doc" transform="translate(407.8,568.82) scale(.55)"/><text x="520" y="588.02" class="main">frozen reference</text></g>
+    <g class="violet"><rect class="node" x="375" y="704.02" width="248" height="68" rx="14"/><circle class="well" cx="406" cy="738.02" r="20"/><use xlink:href="#i-loop" transform="translate(392.8,724.82) scale(.55)"/><text x="520" y="744.02" class="main">PPO clipped update</text></g>
+    <g class="green"><rect class="node" x="63" y="269" width="216" height="76" rx="14"/><circle class="well" cx="94" cy="307" r="20"/><use xlink:href="#i-db" transform="translate(80.8,293.8) scale(.55)"/><text x="192" y="301.5" class="main">preference pairs</text><text x="192" y="324.5" class="sub">winner / loser</text></g>
+    <g class="green"><rect class="node" x="41" y="544.02" width="238" height="76" rx="14"/><circle class="well" cx="72" cy="582.02" r="20"/><use xlink:href="#i-bars" transform="translate(58.8,568.82) scale(.55)"/><text x="181" y="576.52" class="main">log-prob ratio loss</text><text x="181" y="599.52" class="sub">-log sigmoid</text></g>
+    <g class="violet"><rect class="node" x="133" y="704.02" width="146" height="68" rx="14"/><circle class="well" cx="164" cy="738.02" r="20"/><use xlink:href="#i-shield" transform="translate(150.8,724.82) scale(.55)"/><text x="227" y="744.02" class="main">policy</text></g>
+    <g class="blue"><rect class="node" x="32" y="429" width="218" height="68" rx="14"/><circle class="well" cx="63" cy="463" r="20"/><use xlink:href="#i-doc" transform="translate(49.8,449.8) scale(.55)"/><text x="162" y="469" class="main">frozen reference</text></g>
+    <g class="violet"><rect class="node" x="105" y="1253" width="146" height="68" rx="14"/><circle class="well" cx="136" cy="1287" r="20"/><use xlink:href="#i-shield" transform="translate(122.8,1273.8) scale(.55)"/><text x="199" y="1293" class="main">policy</text></g>
+    <g class="violet"><rect class="node" x="95.5" y="1405" width="185" height="68" rx="14"/><circle class="well" cx="126.5" cy="1439" r="20"/><use xlink:href="#i-shield" transform="translate(113.3,1425.8) scale(.55)"/><text x="209" y="1445" class="main">code verifier</text></g>
+    <g class="blue"><rect class="node" x="96" y="871.01" width="244" height="68" rx="14"/><circle class="well" cx="127" cy="905.01" r="20"/><use xlink:href="#i-stack" transform="translate(113.8,891.81) scale(.55)"/><text x="239" y="911.01" class="main">A = (r - mean) / std</text></g>
+    <g class="blue"><rect class="node" x="109" y="986.01" width="218" height="68" rx="14"/><circle class="well" cx="140" cy="1020.01" r="20"/><use xlink:href="#i-doc" transform="translate(126.8,1006.81) scale(.55)"/><text x="239" y="1026.01" class="main">frozen reference</text></g>
+    <g class="violet"><rect class="node" x="95.5" y="1138.01" width="275" height="68" rx="14"/><circle class="well" cx="126.5" cy="1172.01" r="20"/><use xlink:href="#i-shield" transform="translate(113.3,1158.81) scale(.55)"/><text x="254" y="1178.01" class="main">policy-gradient update</text></g>
+    <g class="gray"><rect class="pill" x="444.33" y="165" width="74" height="30" rx="10"/><text x="481.33" y="185.6" class="badge">rollout</text></g>
+    <g class="gray"><rect class="pill" x="497.28" y="372" width="63" height="30" rx="10"/><text x="528.78" y="392.6" class="badge">score</text></g>
+    <g class="gray"><rect class="pill" x="635.14" y="292" width="86" height="30" rx="10"/><text x="678.14" y="312.6" class="badge">baseline</text></g>
+    <g class="gray"><rect class="pill" x="503" y="647.02" width="103" height="30" rx="10"/><text x="554.5" y="667.62" class="badge">KL penalty</text></g>
+    <g class="gray"><rect class="pill" x="188.19" y="1348" width="167" height="30" rx="10"/><text x="271.69" y="1368.6" class="badge">G samples/prompt</text></g>
+    <g class="gray"><rect class="pill" x="231.28" y="1081.01" width="41" height="30" rx="10"/><text x="251.78" y="1101.61" class="badge">KL</text></g>
+  </g>
+</svg>
