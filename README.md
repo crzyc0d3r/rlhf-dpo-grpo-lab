@@ -2,7 +2,7 @@
 
 Compare RLHF, DPO and GRPO on one task with a verifiable answer. Each NumPy implementation exposes the feedback it needs, how it updates the policy and the cost of training.
 
-The task: given a target `t ∈ [5, 15]`, emit 4 digits whose sum hits `t`. It is trivially verifiable (code can score any completion), which is exactly the setting where the three algorithms' data requirements diverge most sharply.
+The task: given a target $`t\in\{5,\ldots,15\}`$, emit four digits whose sum is $`t`$. It is trivially verifiable (code can score any completion), which is exactly the setting where the three algorithms' data requirements diverge most sharply.
 
 ## The three pipelines
 
@@ -27,7 +27,7 @@ One way to hold all three at once: RLHF measures advantage with **external score
 | [`policy.py`](policy.py) | `SoftmaxPolicy` — a linear-softmax autoregressive policy with exact log-prob gradients. Every model in the lab (policies *and* frozen references) is an instance of this one class, so "how many models are live" is an honest count. |
 | [`reward_model.py`](reward_model.py) | RLHF's extra ingredient: Bradley-Terry reward model fit on preference pairs, plus `build_preference_pairs` (simulated human labels — the winner is picked by the ground-truth scorer, the RM only ever sees who won). Also feeds DPO's dataset. |
 | [`rlhf_ppo.py`](rlhf_ppo.py) | The 4-model pipeline: RM pretraining stage, rollouts, per-batch score normalization, critic baseline, clipped PPO surrogate, KL penalty to the reference. |
-| [`dpo.py`](dpo.py) | The 2-model offline pipeline: cached reference log-probs, `-log σ(β·Δ log-ratio)` loss on winner/loser pairs, no exploration anywhere. |
+| [`dpo.py`](dpo.py) | The 2-model offline pipeline: cache the reference log-probabilities and minimize $`-\log\sigma(\beta\Delta)`$. Here $`\Delta`$ is the winner’s log policy-to-reference ratio minus the loser’s. Training uses fixed preference pairs. |
 | [`grpo.py`](grpo.py) | The critic-free pipeline: G completions per prompt, code verifier scores, group-standardized advantages, KL to reference. |
 | [`compare.py`](compare.py) | Entry point. Trains all three from the same zero-init policy, evaluates on identical held-out prompts, prints the results table and the machinery table, and asserts every method beats the untrained baseline. |
 
